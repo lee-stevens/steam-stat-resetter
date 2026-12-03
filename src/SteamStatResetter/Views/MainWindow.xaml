@@ -67,6 +67,7 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBlock Text="SteamID64" VerticalAlignment="Center" Margin="0,0,8,0" />
             <TextBox Grid.Column="1" Text="{Binding SteamId, UpdateSourceTrigger=PropertyChanged}"
@@ -77,6 +78,12 @@
             <PasswordBox x:Name="ApiKeyBox" Grid.Column="3" PasswordChanged="OnApiKeyChanged" />
             <Button Grid.Column="4" Margin="12,0,0,0" Padding="18,6" Content="Load library"
                     Command="{Binding LoadGamesCommand}" Style="{StaticResource AccentButtonStyle}" />
+            <Button Grid.Column="5" Margin="8,0,0,0" Padding="12,6" Click="OnAboutRisks"
+                    ToolTip="What this app does, how it works, and the risks">
+                <TextBlock>
+                    <Run Text="&#xE946;" FontFamily="{StaticResource IconFont}" />  About &amp; risks
+                </TextBlock>
+            </Button>
         </Grid>
 
         <!-- Actions -->

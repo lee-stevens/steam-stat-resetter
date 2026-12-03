@@ -20,6 +20,9 @@ public sealed partial class MainViewModel : ObservableObject
 {
     private const int AchievementFetchParallelism = 8;
 
+    /// <summary>Bump when the first-run notice changes materially, so everyone sees it again.</summary>
+    public const int NoticeVersion = 1;
+
     // Gap between workers so Steam logs "Game process removed" before the next app attaches.
     private static readonly TimeSpan GapBetweenResets = TimeSpan.FromMilliseconds(400);
 
@@ -28,6 +31,7 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly StringBuilder _log = new();
     private readonly HashSet<uint> _protectedAppIds;
     private CancellationTokenSource? _resetCts;
+    private int _acceptedNoticeVersion;
 
     public MainViewModel()
     {
@@ -35,14 +39,20 @@ public sealed partial class MainViewModel : ObservableObject
         GamesView.Filter = o => o is GameRow row && Filter.Matches(row, DateTimeOffset.Now);
         Filter.Changed += (_, _) => RefreshFilter();
 
-        var settings = AppData.LoadSettings();
+        var settings = AppData.LoadSettings(out var settingsWarning);
         _protectedAppIds = [.. settings.ProtectedAppIds ?? []];
+        _acceptedNoticeVersion = settings.AcceptedNoticeVersion;
         ApiKey = settings.ApiKey;
         SteamId = string.IsNullOrWhiteSpace(settings.SteamId)
             ? SteamLocal.ActiveSteamId()?.ToString(CultureInfo.InvariantCulture) ?? ""
             : settings.SteamId;
         AchievementsToo = true;
         StatusText = "Enter your Web API key and load your library.";
+        if (settingsWarning is not null)
+        {
+            StatusText = settingsWarning;
+            AppendLog(settingsWarning);
+        }
     }
 
     public ObservableCollection<GameRow> Games { get; } = [];
@@ -103,6 +113,14 @@ public sealed partial class MainViewModel : ObservableObject
     public bool IsIdle => !IsBusy;
 
     public bool HasHiddenSelection => HiddenSelectedCount > 0;
+
+    public bool NeedsNotice => _acceptedNoticeVersion < NoticeVersion;
+
+    public void AcceptNotice()
+    {
+        _acceptedNoticeVersion = NoticeVersion;
+        SaveSettings();
+    }
 
     private bool CanLoad() => !IsBusy && ulong.TryParse(SteamId, out _) && !string.IsNullOrWhiteSpace(ApiKey);
 
@@ -208,8 +226,8 @@ public sealed partial class MainViewModel : ObservableObject
         Progress = 0;
         ProgressMax = plan.Games.Count;
         int succeeded = 0, failed = 0, skipped = 0;
-        AppData.AppendHistory($"BATCH {plan.Games.Count} game(s), achievements {(plan.AchievementsToo ? "included" : "kept")}: " +
-                              string.Join(", ", plan.Games.Select(g => g.AppId)));
+        TryAppendHistory($"BATCH {plan.Games.Count} game(s), achievements {(plan.AchievementsToo ? "included" : "kept")}: " +
+                         string.Join(", ", plan.Games.Select(g => g.AppId)));
         try
         {
             foreach (var (index, row) in plan.Games.Index())
@@ -227,7 +245,7 @@ public sealed partial class MainViewModel : ObservableObject
                     skipped++;
                     row.Status = "Skipped: protected.";
                     AppendLog($"── {row.Name} ({row.AppId}) skipped: protected");
-                    AppData.AppendHistory($"SKIP {row.AppId} {row.Name}: protected");
+                    TryAppendHistory($"SKIP {row.AppId} {row.Name}: protected");
                     continue;
                 }
 
@@ -236,12 +254,20 @@ public sealed partial class MainViewModel : ObservableObject
                 row.Status = "Resetting…";
                 AppendLog($"── {row.Name} ({row.AppId})");
 
-                var outcome = await ResetRunner.RunAsync(row.AppId, plan.AchievementsToo, line => Post(() => AppendLog("   " + line)));
+                ResetOutcome outcome;
+                try
+                {
+                    outcome = await ResetRunner.RunAsync(row.AppId, plan.AchievementsToo, line => Post(() => AppendLog("   " + line)));
+                }
+                catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
+                {
+                    outcome = new ResetOutcome(false, $"Could not start the reset worker: {e.Message}");
+                }
 
                 row.State = outcome.Succeeded ? RowState.Succeeded : RowState.Failed;
                 row.Status = outcome.Message;
                 AppendLog("   " + outcome.Message);
-                AppData.AppendHistory($"{(outcome.Succeeded ? "OK  " : "FAIL")} {row.AppId} {row.Name}: {outcome.Message}");
+                TryAppendHistory($"{(outcome.Succeeded ? "OK  " : "FAIL")} {row.AppId} {row.Name}: {outcome.Message}");
                 if (outcome.Succeeded)
                 {
                     succeeded++;
@@ -342,8 +368,31 @@ public sealed partial class MainViewModel : ObservableObject
         ProtectedCount = Games.Count(g => g.IsProtected);
     }
 
-    private void SaveSettings() =>
-        AppData.SaveSettings(new Settings(ApiKey.Trim(), SteamId.Trim(), [.. _protectedAppIds.Order()]));
+    private void SaveSettings()
+    {
+        try
+        {
+            AppData.SaveSettings(new Settings(ApiKey.Trim(), SteamId.Trim(), [.. _protectedAppIds.Order()], _acceptedNoticeVersion));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            StatusText = $"Could not save settings: {e.Message}";
+            AppendLog(StatusText);
+        }
+    }
+
+    /// <summary>The history log is a record, not a gate: a write failure is reported but never stops a batch.</summary>
+    private void TryAppendHistory(string line)
+    {
+        try
+        {
+            AppData.AppendHistory(line);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            AppendLog($"   Warning: could not write {AppData.HistoryPath}: {e.Message}");
+        }
+    }
 
     private void AppendLog(string line)
     {

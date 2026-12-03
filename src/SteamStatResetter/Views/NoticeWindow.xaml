@@ -1,0 +1,129 @@
+<Window x:Class="SteamStatResetter.Views.NoticeWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Before you start" Width="760" Height="780" MinWidth="560" MinHeight="480"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+
+    <Window.Resources>
+        <Style x:Key="Heading" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,20,0,8" />
+        </Style>
+        <Style x:Key="Body" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,0,0,6" />
+            <Setter Property="LineHeight" Value="20" />
+        </Style>
+        <Style x:Key="Point" TargetType="TextBlock" BasedOn="{StaticResource Body}">
+            <Setter Property="Margin" Value="14,0,0,8" />
+        </Style>
+        <Style x:Key="Icon" TargetType="Run">
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+        </Style>
+    </Window.Resources>
+
+    <DockPanel Margin="28,22">
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="STEAM STAT RESETTER" FontSize="12" FontWeight="SemiBold" Opacity="0.6" />
+            <TextBlock Text="Before you start" FontSize="26" FontWeight="SemiBold" Margin="0,2,0,0" />
+            <TextBlock Style="{StaticResource Body}" Margin="0,6,0,0" Opacity="0.85"
+                       Text="Please read this once. It explains what the app changes on your Steam account and what could go wrong." />
+        </StackPanel>
+
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0" LastChildFill="False">
+            <CheckBox x:Name="Understood" VerticalAlignment="Center"
+                      Content="I understand what this app does and accept the risks" />
+            <Button x:Name="ContinueButton" DockPanel.Dock="Right" Padding="20,7" Content="Continue"
+                    Style="{StaticResource AccentButtonStyle}" Click="OnContinue"
+                    IsEnabled="{Binding IsChecked, ElementName=Understood}" />
+            <Button x:Name="QuitButton" DockPanel.Dock="Right" Margin="0,0,10,0" Padding="20,7" Content="Quit"
+                    IsCancel="True" />
+        </DockPanel>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">
+            <StackPanel Margin="0,0,12,0">
+
+                <TextBlock Style="{StaticResource Heading}">
+                    <Run Style="{StaticResource Icon}" Text="&#xE946;" />  What it does
+                </TextBlock>
+                <TextBlock Style="{StaticResource Body}">
+                    It resets the Steam stats, and optionally the achievements, of the games you choose, in bulk.
+                    Reset games show 0 unlocked achievements on your profile, and your overall achievement completion % changes.
+                    <Run FontWeight="SemiBold" Text="Playtime is not changed and cannot be reset." />
+                </TextBlock>
+
+                <TextBlock Style="{StaticResource Heading}">
+                    <Run Style="{StaticResource Icon}" Text="&#xE9F5;" />  How it does it
+                </TextBlock>
+                <TextBlock Style="{StaticResource Point}">
+                    <Run Text="1." FontWeight="SemiBold" />  Your library, playtime and achievement counts are read from the official
+                    Steam Web API, using a Web API key you create on Steam.
+                </TextBlock>
+                <TextBlock Style="{StaticResource Point}">
+                    <Run Text="2." FontWeight="SemiBold" />  For each game you confirm, the app starts a hidden copy of itself that connects to
+                    your running Steam client as that game. This is the same method Steam Achievement Manager (SAM) uses.
+                    Nothing is injected into or changed in any game's files.
+                </TextBlock>
+                <TextBlock Style="{StaticResource Point}">
+                    <Run Text="3." FontWeight="SemiBold" />  It loads your stats for that game, asks Steam to reset them, saves, and waits for Steam
+                    to confirm. Games are done one at a time, about 2 seconds each.
+                </TextBlock>
+                <TextBlock Style="{StaticResource Point}">
+                    <Run Text="4." FontWeight="SemiBold" />  Nothing happens until you review the exact list of games and App IDs and type
+                    the number of games to confirm.
+                </TextBlock>
+
+                <TextBlock Style="{StaticResource Heading}" Foreground="{StaticResource WarningTextBrush}">
+                    <Run Style="{StaticResource Icon}" Text="&#xE7BA;" />  Risks
+                </TextBlock>
+                <Border Padding="14,12" CornerRadius="6" Background="{StaticResource DangerSoftBrush}"
+                        BorderBrush="{StaticResource DangerBorderBrush}" BorderThickness="1">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Body}" Margin="0,0,0,8">
+                            <Run FontWeight="SemiBold" Text="Permanent. " />There is no undo. Steam cannot restore reset
+                            achievements, and their original unlock dates are lost for good.
+                        </TextBlock>
+                        <TextBlock Style="{StaticResource Body}" Margin="0,0,0,8">
+                            <Run FontWeight="SemiBold" Text="In-game progress. " />Some games keep progress, unlocks or counters
+                            in Steam stats. Resetting stats can wipe that progress too, not just achievements.
+                        </TextBlock>
+                        <TextBlock Style="{StaticResource Body}" Margin="0,0,0,8">
+                            <Run FontWeight="SemiBold" Text="Your account. " />It only uses public Steam client calls, the same
+                            ones games and SAM use, and it doesn't touch game processes. There's no known ban risk, but it's
+                            not guaranteed: Valve could treat bulk resets differently in future. Use at your own risk.
+                        </TextBlock>
+                        <TextBlock Style="{StaticResource Body}" Margin="0,0,0,8">
+                            <Run FontWeight="SemiBold" Text="Visible activity. " />Each game briefly shows you as "In game", adds a
+                            few seconds of playtime, and may appear in your recent activity.
+                        </TextBlock>
+                        <TextBlock Style="{StaticResource Body}" Margin="0,0,0,8">
+                            <Run FontWeight="SemiBold" Text="Some games refuse. " />Games with server-protected stats reject the
+                            reset. Those rows turn red and nothing changes for them.
+                        </TextBlock>
+                        <TextBlock Style="{StaticResource Body}" Margin="0">
+                            <Run FontWeight="SemiBold" Text="Your API key. " />It's saved unencrypted in
+                            %APPDATA%\SteamStatResetter and only ever sent to api.steampowered.com. Don't share that folder.
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Style="{StaticResource Heading}">
+                    <Run Style="{StaticResource Icon}" Text="&#xE72E;" />  Staying safe
+                </TextBlock>
+                <TextBlock Style="{StaticResource Point}">
+                    •  Lock the games you never want touched with the padlock column. Locked games can't be ticked or reset.
+                </TextBlock>
+                <TextBlock Style="{StaticResource Point}">
+                    •  Try a single game you don't care about first.
+                </TextBlock>
+                <TextBlock Style="{StaticResource Point}">
+                    •  Every reset is recorded in reset-history.log next to your settings.
+                </TextBlock>
+
+                <TextBlock Style="{StaticResource Body}" Margin="0,18,0,0" Opacity="0.65"
+                           Text="Not affiliated with, endorsed by, or supported by Valve. Steam is a trademark of Valve Corporation. Provided as is, with no warranty." />
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

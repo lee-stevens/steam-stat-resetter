@@ -17,7 +17,21 @@ public partial class MainWindow : Window
         DataContext = _vm;
         ApiKeyBox.Password = _vm.ApiKey;
         _vm.ConfirmReset = plan => new ConfirmWindow(plan) { Owner = this }.ShowDialog() == true;
+        Loaded += OnLoaded;
     }
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        if (!_vm.NeedsNotice) return;
+
+        if (new NoticeWindow(requireAcceptance: true) { Owner = this }.ShowDialog() == true)
+            _vm.AcceptNotice();
+        else
+            Close();
+    }
+
+    private void OnAboutRisks(object sender, RoutedEventArgs e) =>
+        new NoticeWindow(requireAcceptance: false) { Owner = this }.ShowDialog();
 
     // PasswordBox.Password is deliberately not bindable.
     private void OnApiKeyChanged(object sender, RoutedEventArgs e) => _vm.ApiKey = ApiKeyBox.Password;

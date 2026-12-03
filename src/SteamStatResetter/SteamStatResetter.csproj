@@ -15,7 +15,7 @@
     <Product>Steam Stat Resetter</Product>
     <Description>Bulk reset of Steam stats and achievements.</Description>
     <Authors>Lee Stevens</Authors>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <!-- WPF0001: Fluent ThemeMode is still flagged experimental. -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
   </PropertyGroup>
