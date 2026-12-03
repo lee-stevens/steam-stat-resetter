@@ -53,6 +53,7 @@ SteamStatResetter.exe --inspect 1367550 | Out-String
 - Playtime cannot be reset. Each worker briefly shows you as "In game", which adds a few seconds of playtime.
 - Games with server-authoritative stats reject the store, and their row turns red.
 - Achievement counts from the Web API can lag behind for a few minutes after a reset.
+- Do NOT run any VAC-guarded games without fully closing this program or resetting your PC to avoid getting an accidental ban
 
 ## Build
 
