@@ -2,6 +2,13 @@
 
 Bulk reset of Steam stats and achievements across your library from one window. It is built on the approach Steam Achievement Manager (SAM) uses.
 
+> This project was made with [Claude](https://claude.ai), Anthropic's AI model. It's public domain, so feel free to fork it and change it however you like.
+
+## Getting it
+
+- **Download the release**: grab `SteamStatResetter.exe` from the [Releases page](https://github.com/lee-stevens/steam-stat-resetter/releases). It's a single file with .NET built in, so there's nothing to install. The exe is unsigned, so Windows SmartScreen may warn on first run; choose **More info → Run anyway**.
+- **Build it yourself**: clone the repo and follow [Build](#build) or [Release](#release) below. You need the .NET 10 SDK.
+
 ## How it works
 
 - **Library**: the Steam Web API (`IPlayerService/GetOwnedGames`, `ISteamUserStats/GetPlayerAchievements`) supplies every owned game with playtime and unlocked/total achievements.
@@ -51,7 +58,18 @@ SteamStatResetter.exe --inspect 1367550 | Out-String
 
 ```powershell
 dotnet build -c Release
-dotnet publish src/SteamStatResetter -c Release -r win-x64 --self-contained false
 ```
 
 Requires the .NET 10 SDK and Windows x64.
+
+## Release
+
+```powershell
+dotnet publish src/SteamStatResetter -p:PublishProfile=win-x64
+```
+
+This produces one self-contained `artifacts/publish/SteamStatResetter.exe` (about 62 MB) that runs without .NET installed. The version is set by `<Version>` in the csproj.
+
+## License
+
+Public domain under [The Unlicense](LICENSE). Use, copy, modify, sell or redistribute it for any purpose, with no attribution required.
