@@ -1,0 +1,231 @@
+<Window x:Class="SteamStatResetter.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:SteamStatResetter.ViewModels"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance vm:MainViewModel}"
+        Title="Steam Stat Resetter" Width="1320" Height="820" MinWidth="980" MinHeight="560"
+        WindowStartupLocation="CenterScreen">
+
+    <Window.Resources>
+        <Style x:Key="GameRowStyle" TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding State}" Value="{x:Static vm:RowState.Working}">
+                    <Setter Property="Background" Value="#332D7FF9" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="{x:Static vm:RowState.Succeeded}">
+                    <Setter Property="Background" Value="#3325A244" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="{x:Static vm:RowState.Failed}">
+                    <Setter Property="Background" Value="#33E5484D" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Tick box: disabled for protected games and while a batch runs. -->
+        <Style x:Key="TickBox" TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="IsEnabled" Value="{Binding CanTick}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding DataContext.IsIdle, RelativeSource={RelativeSource AncestorType=DataGrid}}" Value="False">
+                    <Setter Property="IsEnabled" Value="False" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="LockToggle" TargetType="ToggleButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+            <Setter Property="Content" Value="&#xE785;" />
+            <Setter Property="Padding" Value="6,3" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Opacity" Value="0.4" />
+            <Setter Property="ToolTip" Value="Protect this game so it can never be ticked or reset" />
+            <Style.Triggers>
+                <Trigger Property="IsChecked" Value="True">
+                    <Setter Property="Content" Value="&#xE72E;" />
+                    <Setter Property="Opacity" Value="1" />
+                    <Setter Property="ToolTip" Value="Protected: this game will never be reset. Click to unprotect." />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+
+    <DockPanel Margin="16">
+
+        <!-- Account -->
+        <Grid DockPanel.Dock="Top" Margin="0,0,0,14" IsEnabled="{Binding IsIdle}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="220" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="SteamID64" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <TextBox Grid.Column="1" Text="{Binding SteamId, UpdateSourceTrigger=PropertyChanged}"
+                     ToolTip="Filled in from the account logged in to Steam." />
+            <TextBlock Grid.Column="2" VerticalAlignment="Center" Margin="16,0,8,0">
+                <Hyperlink NavigateUri="https://steamcommunity.com/dev/apikey" RequestNavigate="OnRequestNavigate">Web API key</Hyperlink>
+            </TextBlock>
+            <PasswordBox x:Name="ApiKeyBox" Grid.Column="3" PasswordChanged="OnApiKeyChanged" />
+            <Button Grid.Column="4" Margin="12,0,0,0" Padding="18,6" Content="Load library"
+                    Command="{Binding LoadGamesCommand}" Style="{StaticResource AccentButtonStyle}" />
+        </Grid>
+
+        <!-- Actions -->
+        <Grid DockPanel.Dock="Bottom" Margin="0,12,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="{Binding StatusText}" TextTrimming="CharacterEllipsis" />
+                <ProgressBar Margin="0,6,0,0" Height="4" Value="{Binding Progress}" Maximum="{Binding ProgressMax}" />
+            </StackPanel>
+            <CheckBox Grid.Column="1" Margin="16,0" VerticalAlignment="Center" Content="Also reset achievements"
+                      IsChecked="{Binding AchievementsToo}" IsEnabled="{Binding IsIdle}" />
+            <Button Grid.Column="2" Margin="0,0,8,0" Padding="16,6" Content="Stop after current"
+                    Command="{Binding StopResetCommand}"
+                    Visibility="{Binding IsResetting, Converter={StaticResource BoolToVisibility}}" />
+            <Button Grid.Column="3" Command="{Binding ResetSelectedCommand}" Style="{StaticResource DangerButtonStyle}">
+                <TextBlock>
+                    <Run Text="Review reset of " /><Run Text="{Binding SelectedCount, Mode=OneWay}" /><Run Text=" ticked…" />
+                </TextBlock>
+            </Button>
+        </Grid>
+
+        <Expander DockPanel.Dock="Bottom" Header="Log" Margin="0,12,0,0">
+            <TextBox Height="160" Margin="0,8,0,0" IsReadOnly="True" FontFamily="{StaticResource MonoFont}"
+                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                     Text="{Binding LogText, Mode=OneWay}" TextChanged="OnLogChanged" />
+        </Expander>
+
+        <!-- Filters -->
+        <ScrollViewer DockPanel.Dock="Left" Width="270" Margin="0,0,16,0" VerticalScrollBarVisibility="Auto"
+                      IsEnabled="{Binding IsIdle}">
+            <StackPanel DataContext="{Binding Filter}" Margin="0,0,10,0">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Clear filters" Padding="10,3"
+                            Command="{Binding DataContext.ClearFiltersCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                    <TextBlock Text="Filters" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </DockPanel>
+
+                <TextBlock Style="{StaticResource FieldLabel}" Text="Search name or App IDs" Margin="0,14,0,4" />
+                <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                         ToolTip="A name, or one or more App IDs separated by commas or spaces" />
+
+                <TextBlock Style="{StaticResource SectionHeader}" Text="Library" />
+                <CheckBox Content="Has stats or achievements" IsChecked="{Binding OnlyWithStats}"
+                          ToolTip="Games without stats have nothing to reset" />
+                <CheckBox Content="Ticked only" IsChecked="{Binding OnlyTicked}" />
+                <CheckBox Content="Hide protected games" IsChecked="{Binding HideProtected}" />
+
+                <TextBlock Style="{StaticResource SectionHeader}" Text="Achievements" />
+                <ComboBox ItemsSource="{x:Static vm:GameFilter.AchievementChoices}" DisplayMemberPath="Label"
+                          SelectedValuePath="Value" SelectedValue="{Binding Achievements}" HorizontalAlignment="Stretch" />
+                <TextBlock Style="{StaticResource FieldLabel}" Text="Completion %" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition /><ColumnDefinition Width="Auto" /><ColumnDefinition />
+                    </Grid.ColumnDefinitions>
+                    <TextBox Text="{Binding MinCompletion, UpdateSourceTrigger=PropertyChanged}" ToolTip="Minimum %" />
+                    <TextBlock Grid.Column="1" Text="to" Margin="8,0" VerticalAlignment="Center" Opacity="0.7" />
+                    <TextBox Grid.Column="2" Text="{Binding MaxCompletion, UpdateSourceTrigger=PropertyChanged}" ToolTip="Maximum %" />
+                </Grid>
+
+                <TextBlock Style="{StaticResource SectionHeader}" Text="Playtime (hours)" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition /><ColumnDefinition Width="Auto" /><ColumnDefinition />
+                    </Grid.ColumnDefinitions>
+                    <TextBox Text="{Binding MinPlaytimeHours, UpdateSourceTrigger=PropertyChanged}" ToolTip="Minimum hours" />
+                    <TextBlock Grid.Column="1" Text="to" Margin="8,0" VerticalAlignment="Center" Opacity="0.7" />
+                    <TextBox Grid.Column="2" Text="{Binding MaxPlaytimeHours, UpdateSourceTrigger=PropertyChanged}" ToolTip="Maximum hours" />
+                </Grid>
+
+                <TextBlock Style="{StaticResource SectionHeader}" Text="Last played" />
+                <ComboBox ItemsSource="{x:Static vm:GameFilter.LastPlayedChoices}" DisplayMemberPath="Label"
+                          SelectedValuePath="Value" SelectedValue="{Binding LastPlayed}" HorizontalAlignment="Stretch" />
+
+                <TextBlock Style="{StaticResource SectionHeader}" Text="Reset status" />
+                <ComboBox ItemsSource="{x:Static vm:GameFilter.StatusChoices}" DisplayMemberPath="Label"
+                          SelectedValuePath="Value" SelectedValue="{Binding Status}" HorizontalAlignment="Stretch" />
+
+                <TextBlock Style="{StaticResource SectionHeader}" Text="Selection" />
+                <UniformGrid Columns="2" DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
+                    <Button Content="Tick shown" Margin="0,0,4,6" HorizontalAlignment="Stretch" Command="{Binding TickShownCommand}"
+                            ToolTip="Tick every game the filters show (protected games are skipped)" />
+                    <Button Content="Untick shown" Margin="4,0,0,6" HorizontalAlignment="Stretch" Command="{Binding UntickShownCommand}" />
+                    <Button Content="Show ticked" Margin="0,0,4,0" HorizontalAlignment="Stretch" Command="{Binding ShowTickedCommand}"
+                            ToolTip="Clear filters and list only the ticked games" />
+                    <Button Content="Untick all" Margin="4,0,0,0" HorizontalAlignment="Stretch" Command="{Binding UntickAllCommand}" />
+                </UniformGrid>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Library -->
+        <DockPanel>
+            <Border DockPanel.Dock="Top" Margin="0,0,0,8" Padding="12,8" CornerRadius="6"
+                    Background="{StaticResource WarningSoftBrush}" BorderBrush="{StaticResource WarningBorderBrush}" BorderThickness="1"
+                    Visibility="{Binding HasHiddenSelection, Converter={StaticResource BoolToVisibility}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Show ticked" Padding="10,3" Command="{Binding ShowTickedCommand}" />
+                    <TextBlock VerticalAlignment="Center" TextWrapping="Wrap">
+                        <Run Text="&#xE7BA;" FontFamily="{StaticResource IconFont}" Foreground="{StaticResource WarningTextBrush}" />
+                        <Run Text="{Binding HiddenSelectedCount, Mode=OneWay}" FontWeight="SemiBold" />
+                        <Run Text="ticked game(s) are hidden by the current filters and will still be included." />
+                    </TextBlock>
+                </DockPanel>
+            </Border>
+
+            <TextBlock DockPanel.Dock="Bottom" Margin="0,6,0,0" Opacity="0.7">
+                <Run Text="{Binding ShownCount, Mode=OneWay}" /> shown ·
+                <Run Text="{Binding Games.Count, Mode=OneWay}" /> owned ·
+                <Run Text="{Binding SelectedCount, Mode=OneWay}" FontWeight="SemiBold" /> ticked ·
+                <Run Text="{Binding ProtectedCount, Mode=OneWay}" /> protected ·
+                Space ticks the highlighted rows
+            </TextBlock>
+
+            <DataGrid x:Name="GamesGrid" ItemsSource="{Binding GamesView}" RowStyle="{StaticResource GameRowStyle}"
+                      AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                      HeadersVisibility="Column" GridLinesVisibility="Horizontal" SelectionMode="Extended"
+                      EnableRowVirtualization="True" PreviewKeyDown="OnGridKeyDown">
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn SortMemberPath="IsSelected" Width="44" CanUserResize="False">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <CheckBox Style="{StaticResource TickBox}" IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn SortMemberPath="IsProtected" Width="44" CanUserResize="False">
+                        <DataGridTemplateColumn.Header>
+                            <TextBlock Text="&#xE72E;" FontFamily="{StaticResource IconFont}" ToolTip="Protected: never reset" />
+                        </DataGridTemplateColumn.Header>
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <ToggleButton Style="{StaticResource LockToggle}" IsChecked="{Binding IsProtected, UpdateSourceTrigger=PropertyChanged}" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Game" Binding="{Binding Name}" Width="*" IsReadOnly="True" />
+                    <DataGridTextColumn Header="App ID" Binding="{Binding AppId}" Width="85" IsReadOnly="True" />
+                    <DataGridTextColumn Header="Playtime" Binding="{Binding PlaytimeText}" SortMemberPath="PlaytimeMinutes" Width="85" IsReadOnly="True" />
+                    <DataGridTextColumn Header="Achievements" Binding="{Binding AchievementsText}" SortMemberPath="UnlockedSortKey" Width="115" IsReadOnly="True" />
+                    <DataGridTextColumn Header="Done" Binding="{Binding CompletionText}" SortMemberPath="CompletionPercent" Width="65" IsReadOnly="True" />
+                    <DataGridTextColumn Header="Last played" Binding="{Binding LastPlayedText}" SortMemberPath="LastPlayed" Width="105" IsReadOnly="True" />
+                    <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="1.4*" IsReadOnly="True" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </DockPanel>
+    </DockPanel>
+</Window>

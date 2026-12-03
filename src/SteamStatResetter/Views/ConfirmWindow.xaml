@@ -1,0 +1,136 @@
+<Window x:Class="SteamStatResetter.Views.ConfirmWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Review reset" Width="1080" Height="760" MinWidth="760" MinHeight="520"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+
+    <Window.Resources>
+        <Style x:Key="Tile" TargetType="Border">
+            <Setter Property="Padding" Value="14,10" />
+            <Setter Property="Margin" Value="0,0,10,0" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="#30808080" />
+            <Setter Property="Background" Value="#10808080" />
+        </Style>
+        <Style x:Key="TileValue" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style x:Key="TileLabel" TargetType="TextBlock">
+            <Setter Property="Opacity" Value="0.7" />
+            <Setter Property="Margin" Value="0,2,0,0" />
+        </Style>
+        <Style x:Key="ConfirmRowStyle" TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding HiddenByFilter}" Value="True">
+                    <Setter Property="Background" Value="{StaticResource WarningSoftBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="24,20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Heading -->
+        <StackPanel>
+            <TextBlock Text="REVIEW BEFORE RESETTING" FontSize="12" FontWeight="SemiBold" Opacity="0.6" />
+            <TextBlock x:Name="Heading" FontSize="26" FontWeight="SemiBold" Margin="0,2,0,0" />
+            <TextBlock x:Name="ModeText" Margin="0,4,0,0" Opacity="0.85" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <!-- Totals -->
+        <UniformGrid Grid.Row="1" Rows="1" Margin="0,16,-10,0">
+            <Border Style="{StaticResource Tile}">
+                <StackPanel>
+                    <TextBlock x:Name="GamesValue" Style="{StaticResource TileValue}" />
+                    <TextBlock Text="games" Style="{StaticResource TileLabel}" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Tile}">
+                <StackPanel>
+                    <TextBlock x:Name="PlaytimeValue" Style="{StaticResource TileValue}" />
+                    <TextBlock Text="total playtime (not affected)" Style="{StaticResource TileLabel}" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Tile}">
+                <StackPanel>
+                    <TextBlock x:Name="AchievementsValue" Style="{StaticResource TileValue}" />
+                    <TextBlock x:Name="AchievementsLabel" Style="{StaticResource TileLabel}" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Tile}">
+                <StackPanel>
+                    <TextBlock x:Name="UnknownValue" Style="{StaticResource TileValue}" />
+                    <TextBlock Text="with unknown achievement counts" Style="{StaticResource TileLabel}" />
+                </StackPanel>
+            </Border>
+        </UniformGrid>
+
+        <!-- Hidden-by-filter warning -->
+        <Border x:Name="HiddenWarning" Grid.Row="2" Margin="0,14,0,0" Padding="12,10" CornerRadius="6"
+                Background="{StaticResource WarningSoftBrush}" BorderBrush="{StaticResource WarningBorderBrush}" BorderThickness="1">
+            <TextBlock x:Name="HiddenWarningText" TextWrapping="Wrap" />
+        </Border>
+
+        <!-- Exact list -->
+        <Grid Grid.Row="3" Margin="0,14,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="250" />
+            </Grid.ColumnDefinitions>
+
+            <DataGrid x:Name="GamesList" AutoGenerateColumns="False" IsReadOnly="True" RowStyle="{StaticResource ConfirmRowStyle}"
+                      HeadersVisibility="Column" GridLinesVisibility="Horizontal" CanUserAddRows="False">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="#" Binding="{Binding Number}" Width="44" />
+                    <DataGridTextColumn Header="Game" Binding="{Binding Game.Name}" Width="*" />
+                    <DataGridTextColumn Header="App ID" Binding="{Binding Game.AppId}" Width="85" />
+                    <DataGridTextColumn Header="Playtime" Binding="{Binding Game.PlaytimeText}" SortMemberPath="Game.PlaytimeMinutes" Width="85" />
+                    <DataGridTextColumn Header="Achievements" Binding="{Binding Game.AchievementsText}" SortMemberPath="Game.UnlockedSortKey" Width="115" />
+                    <DataGridTextColumn Header="Last played" Binding="{Binding Game.LastPlayedText}" SortMemberPath="Game.LastPlayed" Width="105" />
+                    <DataGridTextColumn Header="Note" Binding="{Binding Note}" Width="130" />
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <DockPanel Grid.Column="2">
+                <TextBlock DockPanel.Dock="Top" FontWeight="SemiBold" Text="Exact App IDs to reset" />
+                <TextBlock DockPanel.Dock="Top" Margin="0,2,0,8" Opacity="0.7" TextWrapping="Wrap"
+                           Text="Only these IDs are sent to Steam, in this order." />
+                <Button DockPanel.Dock="Bottom" Margin="0,8,0,0" HorizontalAlignment="Stretch" Click="OnCopyIds"
+                        x:Name="CopyButton" Content="Copy App IDs"
+                        ToolTip="Copies the IDs comma-separated. Paste them into Search to find these games again." />
+                <TextBox x:Name="IdList" IsReadOnly="True" FontFamily="{StaticResource MonoFont}"
+                         VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                         TextWrapping="NoWrap" AcceptsReturn="True" VerticalContentAlignment="Top" />
+            </DockPanel>
+        </Grid>
+
+        <!-- Confirmation -->
+        <StackPanel Grid.Row="4" Margin="0,16,0,0">
+            <Border Padding="12,10" CornerRadius="6" Background="{StaticResource DangerSoftBrush}"
+                    BorderBrush="{StaticResource DangerBorderBrush}" BorderThickness="1">
+                <TextBlock x:Name="Warning" TextWrapping="Wrap" />
+            </Border>
+            <DockPanel Margin="0,14,0,0" LastChildFill="False">
+                <TextBlock VerticalAlignment="Center">
+                    <Run Text="Type" /> <Run x:Name="CountToType" FontWeight="Bold" /> <Run Text="(the number of games) to confirm:" />
+                </TextBlock>
+                <TextBox x:Name="ConfirmInput" Width="90" Margin="10,0,0,0" TextChanged="OnConfirmInputChanged"
+                         FontFamily="{StaticResource MonoFont}" />
+                <Button DockPanel.Dock="Right" x:Name="ConfirmButton" Click="OnConfirm" IsEnabled="False"
+                        Style="{StaticResource DangerButtonStyle}" />
+                <Button DockPanel.Dock="Right" Margin="0,0,10,0" Padding="18,6" Content="Cancel"
+                        IsCancel="True" IsDefault="True" />
+            </DockPanel>
+        </StackPanel>
+    </Grid>
+</Window>
